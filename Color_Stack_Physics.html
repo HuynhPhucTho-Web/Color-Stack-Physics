@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Color Stack Physics Pro</title>
+  <!-- YouTube Playables SDK (must load before any game code) -->
+  <script src="https://www.youtube.com/game_api/v1"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0f172a; font-family: 'Segoe UI', system-ui, sans-serif;
+      touch-action: manipulation;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    #hud {
+      position: fixed; top: 0; left: 0; width: 100%;
+      padding: 12px 14px; display: flex; justify-content: space-between; align-items: flex-start;
+      pointer-events: none; z-index: 10;
+    }
+    .panel {
+      background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.18); border-radius: 14px;
+      padding: 8px 12px; color: #fff;
+    }
+    .score-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; opacity: 0.75; }
+    .score-val { font-size: 26px; font-weight: 800; line-height: 1.1; }
+    .sub-info { font-size: 11px; color: #fde047; margin-top: 2px; }
+
+    #envBadges {
+      position: fixed; top: 82px; left: 14px; display: flex; flex-direction: column; gap: 6px;
+      pointer-events: none; z-index: 10;
+    }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(15, 23, 42, 0.68); border: 1px solid rgba(255,255,255,0.16);
+      color: #e2e8f0; font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 999px;
+    }
+    .badge.fever {
+      background: linear-gradient(90deg, #f97316, #ec4899);
+      border-color: #fde047; color: #fff; animation: pulse 0.8s infinite alternate;
+    }
+    @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.06); } }
+
+    .right-hud { display: flex; gap: 8px; align-items: flex-start; }
+    .next-box { text-align: center; }
+    #nextCanvas { display: block; margin-top: 4px; background: rgba(255,255,255,0.08); border-radius: 8px; }
+    #nextName { font-size: 10px; color: #cbd5e1; margin-top: 3px; font-weight: 600; }
+
+    .ctrl-col { display: flex; flex-direction: column; gap: 6px; pointer-events: auto; align-items: flex-end; }
+    .icon-btn {
+      cursor: pointer; background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(255,255,255,0.22); color: #fff;
+      border-radius: 10px; width: 40px; height: 36px; font-size: 16px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .lang-select {
+      cursor: pointer; background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(255,255,255,0.24); color: #fff;
+      border-radius: 10px; padding: 6px 8px; font-size: 12px; font-weight: 600;
+      outline: none;
+    }
+    .lang-select option { background: #0f172a; color: #fff; }
+
+    #overlay {
+      position: fixed; inset: 0; background: rgba(10, 15, 30, 0.78);
+      backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center;
+      z-index: 20; transition: opacity 0.25s;
+    }
+    #overlay.hidden { opacity: 0; pointer-events: none; }
+    .card {
+      background: linear-gradient(155deg, #1e293b, #0f172a);
+      border: 1px solid rgba(255,255,255,0.16); border-radius: 22px;
+      padding: 24px 22px; text-align: center; color: #fff;
+      width: min(355px, 90vw); box-shadow: 0 22px 55px rgba(0,0,0,0.55);
+    }
+    .card h1 {
+      font-size: 25px; margin-bottom: 6px;
+      background: linear-gradient(90deg, #38bdf8, #f472b6, #facc15);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .card p { font-size: 13px; color: #cbd5e1; line-height: 1.45; margin-bottom: 14px; }
+    .stats { display: flex; justify-content: center; gap: 12px; margin-bottom: 14px; }
+    .stat { background: rgba(255,255,255,0.07); padding: 8px 14px; border-radius: 12px; min-width: 96px; }
+    .stat span { display: block; font-size: 10px; color: #94a3b8; text-transform: uppercase; }
+    .stat strong { font-size: 20px; color: #fff; }
+
+    .skins-wrap { margin-bottom: 16px; text-align: left; }
+    .skins-title { font-size: 11px; color: #94a3b8; margin-bottom: 6px; display: flex; justify-content: space-between; }
+    .skins { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .skin-btn {
+      padding: 8px 4px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(255,255,255,0.06); color: #fff; font-size: 11px; font-weight: 600;
+      cursor: pointer; transition: 0.15s;
+    }
+    .skin-btn.active { border-color: #38bdf8; background: rgba(56, 189, 248, 0.22); }
+    .skin-btn.locked { opacity: 0.5; cursor: not-allowed; }
+    .skin-btn small { display: block; font-size: 9px; color: #fde047; margin-top: 2px; font-weight: 400; }
+
+    .btn-group { display: flex; flex-direction: column; gap: 8px; }
+    .btn {
+      width: 100%; padding: 13px; border: none; border-radius: 14px;
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      color: #fff; font-size: 15px; font-weight: 700; cursor: pointer;
+      box-shadow: 0 8px 20px rgba(99, 102, 241, 0.35);
+    }
+    .btn.revive {
+      background: linear-gradient(135deg, #10b981, #059669);
+      box-shadow: 0 8px 20px rgba(16, 185, 129, 0.35);
+    }
+    .btn:active { transform: scale(0.97); }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <div id="hud">
+    <div class="panel">
+      <div class="score-label" id="lblScore">SCORE</div>
+      <div class="score-val" id="scoreEl">0</div>
+      <div class="sub-info" id="levelEl">Lv 1 • Best: 0</div>
+    </div>
+    <div class="right-hud">
+      <div class="panel next-box">
+        <div class="score-label" id="lblNext">NEXT</div>
+        <canvas id="nextCanvas" width="80" height="46"></canvas>
+        <div id="nextName">Standard</div>
+      </div>
+      <div class="ctrl-col">
+        <button class="icon-btn" id="muteBtn" title="Audio">🔊</button>
+        <select class="lang-select" id="langSelect" aria-label="Language">
+          <option value="en">🇺🇸 EN</option>
+          <option value="vi">🇻🇳 VI</option>
+          <option value="es">🇪🇸 ES</option>
+          <option value="ja">🇯🇵 JA</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div id="envBadges">
+    <div class="badge" id="zoneBadge">🏙️ City</div>
+    <div class="badge" id="windBadge" style="display:none;">💨 Wind: 0</div>
+    <div class="badge fever" id="feverBadge" style="display:none;">🔥 FEVER x2</div>
+  </div>
+
+  <div id="overlay">
+    <div class="card">
+      <h1 id="titleEl">COLOR STACK PRO</h1>
+      <p id="descEl">Tap or press <b>Space</b> to drop blocks. Watch out for slippery <b>Ice</b>, high-altitude <b>Wind</b>, and trigger <b>FEVER x2</b>!</p>
+      <div class="stats" id="statsEl" style="display:none;">
+        <div class="stat"><span id="lblFinalScore">SCORE</span><strong id="finalScore">0</strong></div>
+        <div class="stat"><span id="lblBestScore">BEST</span><strong id="bestScore">0</strong></div>
+      </div>
+
+      <div class="skins-wrap">
+        <div class="skins-title">
+          <span id="lblThemes">THEMES (SKINS)</span>
+          <span id="totalPtsLabel">Total: 0</span>
+        </div>
+        <div class="skins" id="skinsContainer"></div>
+      </div>
+
+      <div class="btn-group">
+        <button class="btn revive" id="reviveBtn" style="display:none;">🛟 SAVE TOWER (1x)</button>
+        <button class="btn" id="startBtn">PLAY NOW</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ====== 1. ĐA NGÔN NGỮ (MẶC ĐỊNH: TIẾNG ANH) ======
+    const I18N = {
+      en: {
+        score: 'SCORE', next: 'NEXT', best: 'BEST', lv: 'Lv',
+        title: 'COLOR STACK PRO',
+        desc: 'Tap or press <b>Space</b> to drop blocks. Watch out for slippery <b>Ice</b>, high-altitude <b>Wind</b>, and trigger <b>FEVER x2</b>!',
+        themes: 'THEMES (SKINS)', total: 'Total',
+        play: 'PLAY NOW', playAgain: 'PLAY AGAIN', revive: '🛟 SAVE TOWER (1x)',
+        gameOverTitle: 'TOWER COLLAPSED!',
+        gameOverDesc: (n, lv) => `You stacked ${n} blocks and reached Lv ${lv}.`,
+        active: 'Equipped', select: 'Select',
+        skins: { classic: 'Classic', neon: 'Neon', candy: 'Bakery' },
+        zones: { city: '🏙️ City', sunset: '🌅 Sunset Clouds', space: '🚀 Space (Low Gravity)' },
+        windR: (v) => `💨 Wind Right (${v}) ➔`,
+        windL: (v) => `⬅ 💨 Wind Left (${v})`,
+        feverBadge: '🔥 FEVER x2',
+        blocks: { normal: 'Standard', wide: 'Wide', square: 'Square', compact: 'Compact', ice: '❄️ Ice', magnet: '🧲 Magnet', anchor: '⚓ Anchor', gold: '★ Gold x2' },
+        fx: {
+          revived: '🛟 TOWER SAVED!',
+          feverOn: '🔥 FEVER x2 ACTIVATED!',
+          magnetSnap: (p) => `🧲 MAGNET SNAP! +${p}`,
+          perfect: (c, p) => `PERFECT x${c}! +${p}`,
+          iceSlip: '❄️ SLIPPERY ICE!',
+          anchorStable: (p) => `⚓ STABILIZED! +${p}`
+        }
+      },
+      vi: {
+        score: 'ĐIỂM SỐ', next: 'KHỐI TIẾP', best: 'KỶ LỤC', lv: 'Cấp',
+        title: 'COLOR STACK PRO',
+        desc: 'Chạm màn hình hoặc bấm <b>Space</b> để thả khối. Cẩn thận <b>khối Băng</b> trơn, <b>Gió</b> ở cấp cao và kích hoạt <b>FEVER x2</b>!',
+        themes: 'BỘ GIAO DIỆN (SKIN)', total: 'Tích lũy',
+        play: 'CHƠI NGAY', playAgain: 'CHƠI LẠI', revive: '🛟 CỨU THÁP (1 lần)',
+        gameOverTitle: 'THÁP ĐỔ RỒI!',
+        gameOverDesc: (n, lv) => `Bạn đã xếp được ${n} khối ở Cấp ${lv}.`,
+        active: 'Đang dùng', select: 'Chọn',
+        skins: { classic: 'Cổ điển', neon: 'Neon', candy: 'Bánh ngọt' },
+        zones: { city: '🏙️ Thành phố', sunset: '🌅 Tầng mây hoàng hôn', space: '🚀 Vũ trụ (Trọng lực nhẹ)' },
+        windR: (v) => `💨 Gió phải (${v}) ➔`,
+        windL: (v) => `⬅ 💨 Gió trái (${v})`,
+        feverBadge: '🔥 FEVER x2',
+        blocks: { normal: 'Chuẩn', wide: 'Dài', square: 'Vuông', compact: 'Gọn', ice: '❄️ Băng', magnet: '🧲 Nam châm', anchor: '⚓ Đá nặng', gold: '★ Vàng x2' },
+        fx: {
+          revived: '🛟 ĐÃ CỨU THÁP!',
+          feverOn: '🔥 KÍCH HOẠT FEVER x2!',
+          magnetSnap: (p) => `🧲 HÚT TÂM! +${p}`,
+          perfect: (c, p) => `CHUẨN x${c}! +${p}`,
+          iceSlip: '❄️ TRƯỢT BĂNG!',
+          anchorStable: (p) => `⚓ ỔN ĐỊNH! +${p}`
+        }
+      },
+      es: {
+        score: 'PUNTOS', next: 'SIGUIENTE', best: 'RÉCORD', lv: 'Nv',
+        title: 'COLOR STACK PRO',
+        desc: 'Toca o pulsa <b>Espacio</b> para soltar bloques. ¡Cuidado con el <b>Hielo</b>, el <b>Viento</b> y activa <b>FEVER x2</b>!',
+        themes: 'TEMAS (SKINS)', total: 'Total',
+        play: 'JUGAR', playAgain: 'JUGAR DE NUEVO', revive: '🛟 SALVAR TORRE (1x)',
+        gameOverTitle: '¡TORRE DERRUMBADA!',
+        gameOverDesc: (n, lv) => `Apilaste ${n} bloques hasta el Nv ${lv}.`,
+        active: 'En uso', select: 'Elegir',
+        skins: { classic: 'Clásico', neon: 'Neón', candy: 'Pastel' },
+        zones: { city: '🏙️ Ciudad', sunset: '🌅 Nubes al Ocaso', space: '🚀 Espacio (Baja Gravedad)' },
+        windR: (v) => `💨 Viento Der (${v}) ➔`,
+        windL: (v) => `⬅ 💨 Viento Izq (${v})`,
+        feverBadge: '🔥 FEVER x2',
+        blocks: { normal: 'Normal', wide: 'Ancho', square: 'Cuadrado', compact: 'Compacto', ice: '❄️ Hielo', magnet: '🧲 Imán', anchor: '⚓ Ancla', gold: '★ Oro x2' },
+        fx: {
+          revived: '🛟 ¡TORRE SALVADA!',
+          feverOn: '🔥 ¡FEVER x2 ACTIVADO!',
+          magnetSnap: (p) => `🧲 ¡IMÁN! +${p}`,
+          perfect: (c, p) => `¡PERFECTO x${c}! +${p}`,
+          iceSlip: '❄️ ¡HIELO RESBALOSO!',
+          anchorStable: (p) => `⚓ ¡ESTABILIZADO! +${p}`
+        }
+      },
+      ja: {
+        score: 'スコア', next: 'つぎ', best: 'ベスト', lv: 'Lv',
+        title: 'COLOR STACK PRO',
+        desc: 'タップまたは<b>Space</b>でブロックを落とそう。<b>氷</b>や<b>風</b>に注意して<b>FEVER x2</b>を狙え！',
+        themes: 'テーマ (スキン)', total: '累計',
+        play: 'プレイ', playAgain: 'もう一度プレイ', revive: '🛟 タワーを救う (1回)',
+        gameOverTitle: 'タワー崩壊！',
+        gameOverDesc: (n, lv) => `${n}個のブロックを積み、Lv ${lv}に到達しました。`,
+        active: '使用中', select: '選択',
+        skins: { classic: 'クラシック', neon: 'ネオン', candy: 'ケーキ' },
+        zones: { city: '🏙️ シティ', sunset: '🌅 夕焼け雲', space: '🚀 宇宙 (低重力)' },
+        windR: (v) => `💨 右風 (${v}) ➔`,
+        windL: (v) => `⬅ 💨 左風 (${v})`,
+        feverBadge: '🔥 FEVER x2',
+        blocks: { normal: '標準', wide: 'ワイド', square: 'スクエア', compact: 'コンパクト', ice: '❄️ 氷', magnet: '🧲 磁石', anchor: '⚓ アンカー', gold: '★ ゴールド x2' },
+        fx: {
+          revived: '🛟 タワー復活！',
+          feverOn: '🔥 FEVER x2 発動！',
+          magnetSnap: (p) => `🧲 マグネット吸着! +${p}`,
+          perfect: (c, p) => `パーフェクト x${c}! +${p}`,
+          iceSlip: '❄️ 氷でスリップ！',
+          anchorStable: (p) => `⚓ 安定化! +${p}`
+        }
+      }
+    };
+
+    let currentLang = 'en';
+    function t() { return I18N[currentLang] || I18N.en; }
+
+    function setLanguage(code, save = true) {
+      const short = (code || 'en').toLowerCase().slice(0, 2);
+      currentLang = I18N[short] ? short : 'en';
+      document.documentElement.lang = currentLang;
+      document.getElementById('langSelect').value = currentLang;
+      if (save) {
+        saveState.lang = currentLang;
+        persistSave(0);
+      }
+      applyLanguageUI();
+    }
+
+    function applyLanguageUI() {
+      const tr = t();
+      document.getElementById('lblScore').textContent = tr.score;
+      document.getElementById('lblNext').textContent = tr.next;
+      document.getElementById('lblFinalScore').textContent = tr.score;
+      document.getElementById('lblBestScore').textContent = tr.best;
+      document.getElementById('lblThemes').textContent = tr.themes;
+      document.getElementById('feverBadge').textContent = tr.feverBadge;
+      document.getElementById('reviveBtn').textContent = tr.revive;
+
+      if (state === 'gameover') {
+        document.getElementById('titleEl').textContent = tr.gameOverTitle;
+        document.getElementById('descEl').textContent = tr.gameOverDesc(stack.length - 1, level);
+        document.getElementById('startBtn').textContent = tr.playAgain;
+      } else {
+        document.getElementById('titleEl').textContent = tr.title;
+        document.getElementById('descEl').innerHTML = tr.desc;
+        document.getElementById('startBtn').textContent = tr.play;
+      }
+      renderSkinsUI();
+      updateHUD();
+      updateEnvUI();
+      drawNextPreview();
+    }
+
+    // ====== 2. NẠP 22 ASSET .WEBP ======
+    const SKIN_SPRITES = {
+      classic: ['classic_blue', 'classic_green', 'classic_orange', 'classic_pink', 'classic_purple', 'classic_red'],
+      neon:    ['neon_cyan', 'neon_pink', 'neon_green', 'neon_blue', 'neon_purple', 'neon_orange'],
+      candy:   ['candy_pink', 'candy_yellow', 'candy_green', 'candy_purple', 'candy_peach', 'candy_blue']
+    };
+    const SPECIAL_SPRITES = {
+      ice: 'special_ice', magnet: 'special_magnet', anchor: 'special_anchor', gold: 'special_gold'
+    };
+
+    const SPRITES = {};
+    function preloadAssets() {
+      const allKeys = [
+        ...SKIN_SPRITES.classic, ...SKIN_SPRITES.neon, ...SKIN_SPRITES.candy,
+        ...Object.values(SPECIAL_SPRITES)
+      ];
+      allKeys.forEach((key) => {
+        const img = new Image();
+        img.src = `assets/${key}.webp`;
+        img.onload = () => {
+          SPRITES[key] = img;
+          if (nextBlockSpec && nextBlockSpec.spriteKey === key) drawNextPreview();
+        };
+      });
+    }
+    preloadAssets();
+
+    // ====== 3. YOUTUBE PLAYABLES SDK & SAVE DATA ======
+    const hasYT = typeof window.ytgame !== 'undefined';
+    let audioEnabled = true;
+    let isPaused = false;
+    let saveState = { best: 0, totalPoints: 0, skin: 'classic', lang: 'en' };
+
+    const SKINS = [
+      { id: 'classic', unlock: 0,   palette: ['#38bdf8', '#34d399', '#fb923c', '#f472b6', '#a78bfa', '#ef4444'] },
+      { id: 'neon',    unlock: 150, palette: ['#00f5d4', '#ff006e', '#22c55e', '#3a86ff', '#8338ec', '#ffbe0b'] },
+      { id: 'candy',   unlock: 400, palette: ['#fda4af', '#fcd34d', '#86efac', '#d8b4fe', '#fdba74', '#93c5fd'] }
+    ];
+
+    async function initSDK() {
+      if (hasYT) {
+        audioEnabled = ytgame.system.isAudioEnabled();
+        ytgame.system.onAudioEnabledChange((e) => { audioEnabled = e; updateMuteUI(); });
+        ytgame.system.onPause(() => { isPaused = true; });
+        ytgame.system.onResume(() => { isPaused = false; lastTime = performance.now(); });
+        try {
+          const raw = await ytgame.game.loadData();
+          if (raw) saveState = { ...saveState, ...JSON.parse(raw) };
+        } catch (e) {}
+        try {
+          const ytLang = await ytgame.system.getLanguage();
+          if (ytLang && !saveState.lang) saveState.lang = ytLang.slice(0, 2);
+        } catch (e) {}
+      } else {
+        try {
+          const raw = localStorage.getItem('color_stack_pro_v2');
+          if (raw) saveState = { ...saveState, ...JSON.parse(raw) };
+        } catch (e) {}
+      }
+      setLanguage(saveState.lang || 'en', false);
+      updateMuteUI();
+    }
+
+    function persistSave(currentRunScore = 0) {
+      if (currentRunScore > saveState.best) saveState.best = currentRunScore;
+      saveState.totalPoints += currentRunScore;
+      const payload = JSON.stringify(saveState);
+      if (hasYT) {
+        ytgame.game.saveData(payload).catch(() => {});
+        if (currentRunScore > 0) ytgame.engagement.sendScore({ value: Math.floor(currentRunScore) }).catch(() => {});
+      } else {
+        localStorage.setItem('color_stack_pro_v2', payload);
+      }
+      renderSkinsUI();
+    }
+
+    // ====== 4. WEB AUDIO API ======
+    const AudioFX = (() => {
+      let ctx = null;
+      function getCtx() {
+        if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (ctx.state === 'suspended') ctx.resume();
+        return ctx;
+      }
+      function tone(freq, type, dur, vol = 0.16, slideTo = null) {
+        if (!audioEnabled) return;
+        const c = getCtx();
+        const osc = c.createOscillator(), gain = c.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, c.currentTime);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, c.currentTime + dur);
+        gain.gain.setValueAtTime(vol, c.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
+        osc.connect(gain); gain.connect(c.destination);
+        osc.start(); osc.stop(c.currentTime + dur);
+      }
+      return {
+        drop: () => tone(420, 'sine', 0.11, 0.12, 180),
+        land: (w) => tone(155 - w * 18, 'triangle', 0.14, 0.22, 60),
+        ice: () => tone(1100, 'sine', 0.16, 0.12, 1600),
+        magnet: () => tone(300, 'sine', 0.15, 0.18, 700),
+        anchor: () => tone(95, 'sawtooth', 0.2, 0.22, 42),
+        perfect: (combo) => {
+          const base = 340 * Math.pow(1.08, Math.min(combo, 12));
+          tone(base, 'sine', 0.18, 0.2, base * 1.25);
+          setTimeout(() => tone(base * 1.5, 'triangle', 0.22, 0.16), 65);
+        },
+        fever: () => {
+          [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 'triangle', 0.16, 0.16), i * 55));
+        },
+        fail: () => {
+          tone(250, 'sawtooth', 0.32, 0.18, 68);
+          setTimeout(() => tone(150, 'sawtooth', 0.38, 0.15, 50), 130);
+        }
+      };
+    })();
+
+    // ====== 5. GAME STATE, CITY SKYLINE & RESIZE SYNC ======
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const nextCanvas = document.getElementById('nextCanvas');
+    const nextCtx = nextCanvas.getContext('2d');
+
+    let W = 0, H = 0, dpr = 1;
+    let state = 'menu';
+    let score = 0, level = 1, combo = 0, feverActive = false, usedRevive = false;
+    let stack = [], currentBlock = null, nextBlockSpec = null;
+    let fallingDebris = [], particles = [], floats = [], stars = [], clouds = [];
+    let cityBack = [], cityFront = [];
+
+    let cameraY = 0, targetCameraY = 0;
+    let craneAngle = 0, towerTilt = 0, towerTiltVel = 0, imbalance = 0;
+    let windForce = 0, shakeTime = 0;
+
+    function buildCitySkyline() {
+      cityBack = [];
+      cityFront = [];
+      let x = -20;
+      while (x < W + 60) {
+        const bw = 42 + Math.random() * 52;
+        const bh = 120 + Math.random() * 170;
+        cityBack.push({ x, w: bw, h: bh });
+        x += bw - 6;
+      }
+      x = -10;
+      while (x < W + 60) {
+        const bw = 38 + Math.random() * 48;
+        const bh = 70 + Math.random() * 125;
+        const cols = Math.max(2, Math.floor((bw - 12) / 11));
+        const rows = Math.max(2, Math.floor((bh - 18) / 14));
+        const lit = [];
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            if (Math.random() > 0.45) lit.push([c, r]);
+          }
+        }
+        cityFront.push({ x, w: bw, h: bh, lit });
+        x += bw + 4;
+      }
+    }
+
+    function resize() {
+      const oldW = W, oldH = H;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth; H = window.innerHeight;
+      canvas.width = W * dpr; canvas.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Đồng bộ tọa độ tháp & bệ đỡ khi thay đổi kích thước hoặc xoay màn hình
+      if (oldW > 0 && oldH > 0) {
+        const dx = (W / 2) - (oldW / 2);
+        const dy = H - oldH;
+        for (const b of stack) { b.x += dx; b.y += dy; }
+        for (const d of fallingDebris) { d.x += dx; d.y += dy; }
+        for (const p of particles) { p.x += dx; p.y += dy; }
+        for (const f of floats) { f.x += dx; f.y += dy; }
+        if (currentBlock) { currentBlock.x += dx; currentBlock.y += dy; }
+      }
+
+      stars = Array.from({ length: 45 }, () => ({ x: Math.random() * W, y: Math.random() * H, r: 1 + Math.random() * 2, a: Math.random() }));
+      clouds = Array.from({ length: 6 }, () => ({ x: Math.random() * W, y: 70 + Math.random() * (H * 0.45), w: 70 + Math.random() * 70, sp: 12 + Math.random() * 18 }));
+      buildCitySkyline();
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function pickRandomSpec() {
+      const skinObj = SKINS.find(s => s.id === saveState.skin) || SKINS[0];
+      const spritePool = SKIN_SPRITES[skinObj.id] || SKIN_SPRITES.classic;
+      const shrink = Math.max(0.76, 1 - (level - 1) * 0.025);
+      const r = Math.random();
+
+      if (level >= 2 && r < 0.11) {
+        return { kind: 'ice', nameKey: 'ice', spriteKey: SPECIAL_SPRITES.ice, w: Math.round(108 * shrink), h: 52, color: '#7dd3fc', stroke: '#0284c7', points: 18, weight: 0.9 };
+      }
+      if (level >= 2 && r < 0.20) {
+        return { kind: 'magnet', nameKey: 'magnet', spriteKey: SPECIAL_SPRITES.magnet, w: Math.round(98 * shrink), h: 50, color: '#f43f5e', stroke: '#9f1239', points: 15, weight: 1.0 };
+      }
+      if (level >= 3 && r < 0.29) {
+        return { kind: 'anchor', nameKey: 'anchor', spriteKey: SPECIAL_SPRITES.anchor, w: Math.round(94 * shrink), h: 52, color: '#64748b', stroke: '#1e293b', points: 20, weight: 1.8 };
+      }
+      if (score >= 20 && r < 0.38) {
+        return { kind: 'gold', nameKey: 'gold', spriteKey: SPECIAL_SPRITES.gold, w: Math.round(96 * shrink), h: 50, color: '#facc15', stroke: '#a16207', points: 25, weight: 1.1 };
+      }
+
+      const shapes = [
+        { nameKey: 'normal',  w: 112, h: 56, points: 10, weight: 1.0 },
+        { nameKey: 'wide',    w: 132, h: 50, points: 10, weight: 0.9 },
+        { nameKey: 'square',  w: 86,  h: 58, points: 15, weight: 1.3 },
+        { nameKey: 'compact', w: 96,  h: 52, points: 12, weight: 1.0 }
+      ];
+      const base = shapes[Math.floor(Math.random() * shapes.length)];
+      const idx = Math.floor(Math.random() * spritePool.length);
+      return {
+        kind: 'normal', nameKey: base.nameKey, spriteKey: spritePool[idx],
+        w: Math.round(base.w * shrink), h: base.h,
+        color: skinObj.palette[idx % skinObj.palette.length],
+        stroke: 'rgba(15,23,42,0.55)', points: base.points, weight: base.weight
+      };
+    }
+
+    function rollWind() {
+      if (level < 3) { windForce = 0; return; }
+      const maxWind = Math.min(180, 55 + (level - 3) * 24);
+      windForce = (Math.random() * 2 - 1) * maxWind;
+      if (Math.abs(windForce) < 25) windForce = 0;
+    }
+
+    function spawnBlock() {
+      const spec = nextBlockSpec || pickRandomSpec();
+      nextBlockSpec = pickRandomSpec();
+      drawNextPreview();
+      rollWind();
+
+      const topY = stack[stack.length - 1].y;
+      currentBlock = {
+        ...spec, x: W / 2, y: topY - 210,
+        vx: 0, vy: 0, angle: 0, vAngle: 0,
+        phase: 'swing', squash: 1
+      };
+      updateEnvUI();
+    }
+
+    function startGame() {
+      score = 0; level = 1; combo = 0; feverActive = false; usedRevive = false;
+      imbalance = 0; towerTilt = 0; towerTiltVel = 0; windForce = 0;
+      particles = []; floats = []; fallingDebris = [];
+
+      const baseW = Math.min(190, W * 0.52);
+      stack = [{
+        x: W / 2, y: H - 64, w: baseW, h: 44,
+        color: '#475569', stroke: '#facc15', kind: 'base', squash: 1
+      }];
+      cameraY = 0; targetCameraY = 0;
+      nextBlockSpec = pickRandomSpec();
+      spawnBlock();
+
+      state = 'playing';
+      document.getElementById('overlay').classList.add('hidden');
+      document.getElementById('reviveBtn').style.display = 'none';
+      updateHUD();
+    }
+
+    function reviveTower() {
+      if (usedRevive || state !== 'gameover') return;
+      usedRevive = true;
+      fallingDebris = [];
+      imbalance *= 0.25;
+      towerTilt = 0; towerTiltVel = 0;
+      state = 'playing';
+      document.getElementById('overlay').classList.add('hidden');
+      spawnBlock();
+      addFloat(W / 2, stack[stack.length - 1].y - 50, t().fx.revived, '#34d399');
+    }
+
+    function dropCurrent() {
+      if (state !== 'playing' || !currentBlock || currentBlock.phase !== 'swing') return;
+      currentBlock.phase = 'drop';
+      currentBlock.vy = currentBlock.kind === 'anchor' ? 320 : 120;
+      AudioFX.drop();
+    }
+
+    // ====== 6. PHYSICS & UPDATE ======
+    function getZone() {
+      const floors = stack.length - 1;
+      if (floors >= 30) return { id: 'space', label: t().zones.space, gravity: 1050 };
+      if (floors >= 15) return { id: 'sunset', label: t().zones.sunset, gravity: 1500 };
+      return { id: 'city', label: t().zones.city, gravity: 1550 };
+    }
+
+    function spawnParticles(x, y, color, count = 14) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 190;
+        particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60, size: 3 + Math.random() * 4, color, life: 0.6 + Math.random() * 0.35 });
+      }
+    }
+    function addFloat(x, y, text, color = '#fff') {
+      floats.push({ x, y, text, color, life: 1.05 });
+    }
+
+    function update(dt) {
+      if (isPaused) return;
+      const zone = getZone();
+      const fx = t().fx;
+
+      for (const c of clouds) {
+        c.x += (c.sp + windForce * 0.25) * dt;
+        if (c.x > W + 100) c.x = -100;
+        if (c.x < -100) c.x = W + 100;
+      }
+
+      const targetTilt = Math.max(-0.19, Math.min(0.19, imbalance * 0.0014));
+      towerTiltVel += (targetTilt - towerTilt) * 14 * dt;
+      towerTiltVel *= Math.pow(0.92, dt * 60);
+      towerTilt += towerTiltVel * dt;
+
+      cameraY += (targetCameraY - cameraY) * Math.min(1, dt * 5);
+      if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+
+      if (state === 'playing' && currentBlock) {
+        const top = stack[stack.length - 1];
+        if (currentBlock.phase === 'swing') {
+          const speed = 1.85 + (level - 1) * 0.22;
+          craneAngle += dt * speed;
+          const amp = Math.min(W * 0.34, 140 + level * 6);
+          currentBlock.x = W / 2 + Math.sin(craneAngle) * amp;
+          currentBlock.y = top.y - 210 + Math.cos(craneAngle * 2) * 8;
+          currentBlock.angle = Math.cos(craneAngle) * 0.07;
+        } else if (currentBlock.phase === 'drop') {
+          const grav = currentBlock.kind === 'anchor' ? zone.gravity * 1.6 : zone.gravity;
+          currentBlock.vy += grav * dt;
+          currentBlock.vx += windForce * dt;
+          currentBlock.x += currentBlock.vx * dt;
+          currentBlock.y += currentBlock.vy * dt;
+          currentBlock.angle *= 0.9;
+
+          const landY = top.y - top.h / 2 - currentBlock.h / 2 + 4;
+          if (currentBlock.y >= landY) {
+            const topVisualX = top.x + Math.sin(towerTilt) * (stack.length * 4);
+            let dx = currentBlock.x - topVisualX;
+
+            const magnetSnap = currentBlock.kind === 'magnet' && Math.abs(dx) <= 32;
+            const maxSupport = (top.w / 2) + (currentBlock.w * 0.22);
+
+            if (!magnetSnap && Math.abs(dx) > maxSupport) {
+              currentBlock.vAngle = (dx > 0 ? 1 : -1) * 5.5;
+              currentBlock.vx = (dx > 0 ? 1 : -1) * 145;
+              fallingDebris.push(currentBlock);
+              currentBlock = null;
+              triggerGameOver();
+            } else {
+              currentBlock.y = landY;
+              currentBlock.angle = 0;
+              currentBlock.squash = 0.82;
+
+              const isPerfect = magnetSnap || Math.abs(dx) <= 10;
+              let gained = currentBlock.points;
+
+              if (isPerfect) {
+                currentBlock.x = topVisualX;
+                combo++;
+                if (combo === 3 && !feverActive) {
+                  feverActive = true;
+                  AudioFX.fever();
+                  addFloat(W / 2, landY - 52, fx.feverOn, '#fb923c');
+                }
+                if (feverActive) {
+                  currentBlock.w = Math.min(155, currentBlock.w + 10);
+                  gained *= 2;
+                }
+                gained += combo * 5;
+                imbalance *= 0.6;
+                spawnParticles(currentBlock.x, landY + currentBlock.h / 2, '#fde047', 22);
+                addFloat(currentBlock.x, landY - 22, magnetSnap ? fx.magnetSnap(gained) : fx.perfect(combo, gained), '#fde047');
+                magnetSnap ? AudioFX.magnet() : AudioFX.perfect(combo);
+              } else {
+                combo = 0;
+                feverActive = false;
+
+                if (top.kind === 'ice') {
+                  const slip = (towerTilt >= 0 ? 1 : -1) * 14;
+                  currentBlock.x += slip;
+                  dx += slip;
+                  addFloat(currentBlock.x, landY - 38, fx.iceSlip, '#bae6fd');
+                  AudioFX.ice();
+                }
+
+                if (currentBlock.kind === 'anchor') {
+                  imbalance *= 0.4;
+                  towerTiltVel *= 0.25;
+                  AudioFX.anchor();
+                  addFloat(currentBlock.x, landY - 20, fx.anchorStable(gained), '#cbd5e1');
+                } else {
+                  imbalance += dx * currentBlock.weight * 0.52;
+                  towerTiltVel += (dx > 0 ? 1 : -1) * 0.055;
+                  AudioFX.land(currentBlock.weight);
+                  addFloat(currentBlock.x, landY - 20, `+${gained}`, '#ffffff');
+                }
+                spawnParticles(currentBlock.x, landY + currentBlock.h / 2, currentBlock.color, 10);
+              }
+
+              if (currentBlock.kind === 'gold') gained *= 2;
+              shakeTime = currentBlock.kind === 'anchor' ? 0.16 : 0.09;
+
+              stack.push(currentBlock);
+              score += gained;
+              level = 1 + Math.floor((stack.length - 1) / 5);
+
+              if (Math.abs(imbalance) > 140) {
+                triggerGameOver();
+              } else {
+                const towerHeight = stack[0].y - currentBlock.y;
+                if (towerHeight > H * 0.36) targetCameraY = towerHeight - H * 0.36;
+                updateHUD();
+                spawnBlock();
+              }
+            }
+          }
+        }
+      }
+
+      for (const b of stack) if (b.squash < 1) b.squash = Math.min(1, b.squash + dt * 2.6);
+      for (const d of fallingDebris) { d.vy += 1400 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.angle += d.vAngle * dt; }
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i]; p.vy += 420 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+      for (let i = floats.length - 1; i >= 0; i--) {
+        const f = floats[i]; f.y -= 50 * dt; f.life -= dt;
+        if (f.life <= 0) floats.splice(i, 1);
+      }
+    }
+
+    function triggerGameOver() {
+      state = 'gameover';
+      feverActive = false;
+      AudioFX.fail();
+      persistSave(score);
+      applyLanguageUI();
+
+      document.getElementById('finalScore').textContent = score;
+      document.getElementById('bestScore').textContent = saveState.best;
+      document.getElementById('statsEl').style.display = 'flex';
+      document.getElementById('reviveBtn').style.display = usedRevive ? 'none' : 'block';
+      setTimeout(() => document.getElementById('overlay').classList.remove('hidden'), 420);
+    }
+
+    // ====== 7. RENDERING (CITY PARALLAX, CRANE CABLE, BASE PLATFORM) ======
+    function roundRect(c, x, y, w, h, r) {
+      c.beginPath();
+      c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r);
+      c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r);
+      c.arcTo(x, y, x + w, y, r); c.closePath();
+    }
+
+    function drawBackground() {
+      const zone = getZone();
+      const grad = ctx.createLinearGradient(0, 0, 0, H);
+      if (feverActive) {
+        grad.addColorStop(0, '#450a0a'); grad.addColorStop(1, '#7c2d12');
+      } else if (zone.id === 'space') {
+        grad.addColorStop(0, '#020617'); grad.addColorStop(1, '#1e1b4b');
+      } else if (zone.id === 'sunset') {
+        grad.addColorStop(0, '#312e81'); grad.addColorStop(1, '#be185d');
+      } else {
+        grad.addColorStop(0, '#0b1528'); grad.addColorStop(1, '#1e3a5f');
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Sao (vũ trụ hoặc mờ nhẹ ở bầu trời đêm)
+      ctx.fillStyle = '#fff';
+      const starBaseAlpha = zone.id === 'space' ? 0.9 : 0.25;
+      for (const s of stars) {
+        ctx.globalAlpha = starBaseAlpha * (0.4 + 0.6 * Math.abs(Math.sin(performance.now() * 0.002 + s.a * 10)));
+        ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Mây trôi
+      if (zone.id !== 'space') {
+        ctx.fillStyle = 'rgba(255,255,255,0.08)';
+        for (const c of clouds) { roundRect(ctx, c.x, c.y, c.w, 20, 10); ctx.fill(); }
+      }
+
+      // Lớp nền Thành phố Parallax (trượt xuống khi tháp cao lên)
+      const backShift = cameraY * 0.22;
+      const frontShift = cameraY * 0.42;
+      if (H + backShift > H - 360) {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+        for (const b of cityBack) {
+          ctx.fillRect(b.x, H - b.h + backShift, b.w, b.h + 40);
+        }
+        for (const b of cityFront) {
+          const topY = H - b.h + frontShift;
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(b.x, topY, b.w, b.h + 40);
+          // Cửa sổ sáng đèn
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.35)';
+          for (const [col, row] of b.lit) {
+            ctx.fillRect(b.x + 8 + col * 11, topY + 10 + row * 14, 5, 7);
+          }
+        }
+      }
+    }
+
+    function drawBasePlatform(c, w, h) {
+      const hw = w / 2, hh = h / 2;
+      c.save();
+      roundRect(c, -hw, -hh, w, h, 8);
+      c.clip();
+
+      // Thân bệ bê tông tương phản cao
+      const g = c.createLinearGradient(0, -hh, 0, hh);
+      g.addColorStop(0, '#64748b'); g.addColorStop(1, '#1e293b');
+      c.fillStyle = g;
+      c.fillRect(-hw, -hh, w, h);
+
+      // Vạch kẻ công trường vàng-đen ở cạnh trên
+      c.fillStyle = '#facc15';
+      c.fillRect(-hw, -hh, w, 10);
+      c.fillStyle = '#0f172a';
+      for (let sx = -hw - 12; sx < hw + 12; sx += 16) {
+        c.beginPath();
+        c.moveTo(sx, -hh); c.lineTo(sx + 8, -hh);
+        c.lineTo(sx + 2, -hh + 10); c.lineTo(sx - 6, -hh + 10);
+        c.fill();
+      }
+      c.restore();
+
+      // Viền sáng sắc nét + vạch căn tâm ở giữa bệ
+      c.strokeStyle = '#fde047';
+      c.lineWidth = 2.5;
+      roundRect(c, -hw, -hh, w, h, 8);
+      c.stroke();
+
+      c.fillStyle = '#38bdf8';
+      c.beginPath();
+      c.moveTo(0, -hh + 12); c.lineTo(-6, -hh + 21); c.lineTo(6, -hh + 21);
+      c.closePath(); c.fill();
+    }
+
+    function drawStyledBlock(c, b, w, h) {
+      if (b.kind === 'base') { drawBasePlatform(c, w, h); return; }
+      const hw = w / 2, hh = h / 2;
+
+      if (b.spriteKey && SPRITES[b.spriteKey]) {
+        c.drawImage(SPRITES[b.spriteKey], -hw, -hh, w, h);
+        return;
+      }
+
+      c.fillStyle = b.color;
+      c.strokeStyle = b.stroke || '#1e293b';
+      c.lineWidth = 2.5;
+      roundRect(c, -hw, -hh, w, h, 7);
+      c.fill(); c.stroke();
+      c.fillStyle = 'rgba(255,255,255,0.2)';
+      roundRect(c, -hw + 4, -hh + 3, w - 8, h * 0.28, 4);
+      c.fill();
+    }
+
+    function drawBlock(b, offsetX = 0) {
+      ctx.save();
+      ctx.translate(b.x + offsetX, b.y);
+      ctx.rotate(b.angle || 0);
+      const sy = b.squash || 1, sx = 2 - sy;
+      ctx.scale(sx, sy);
+      drawStyledBlock(ctx, b, b.w, b.h);
+      ctx.restore();
+    }
+
+    function drawNextPreview() {
+      nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+      if (!nextBlockSpec) return;
+      document.getElementById('nextName').textContent = t().blocks[nextBlockSpec.nameKey] || '';
+      nextCtx.save();
+      nextCtx.translate(nextCanvas.width / 2, nextCanvas.height / 2);
+      nextCtx.scale(0.5, 0.5);
+      drawStyledBlock(nextCtx, nextBlockSpec, nextBlockSpec.w, nextBlockSpec.h);
+      nextCtx.restore();
+    }
+
+    function render() {
+      drawBackground();
+      ctx.save();
+      const sx = shakeTime > 0 ? (Math.random() - 0.5) * 7 : 0;
+      const sy = shakeTime > 0 ? (Math.random() - 0.5) * 7 : 0;
+      ctx.translate(sx, cameraY + sy);
+
+      stack.forEach((b, idx) => drawBlock(b, Math.sin(towerTilt) * (idx * 4)));
+
+      // Dây cáp kéo dài chạm mép trên + cụm ròng rọc/móc cẩu
+      if (currentBlock) {
+        if (currentBlock.phase === 'swing') {
+          const topScreenY = -cameraY - 10;
+          const hookY = currentBlock.y - currentBlock.h / 2;
+
+          // Sợi dây cáp chính nối lên mép trên
+          ctx.strokeStyle = '#cbd5e1';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(W / 2, topScreenY);
+          ctx.lineTo(currentBlock.x, hookY - 8);
+          ctx.stroke();
+
+          // Cụm ròng rọc & móc cẩu
+          ctx.fillStyle = '#facc15';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2;
+          roundRect(ctx, currentBlock.x - 10, hookY - 14, 20, 12, 4);
+          ctx.fill(); ctx.stroke();
+
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(currentBlock.x - 6, hookY - 2);
+          ctx.lineTo(currentBlock.x - 14, hookY + 4);
+          ctx.moveTo(currentBlock.x + 6, hookY - 2);
+          ctx.lineTo(currentBlock.x + 14, hookY + 4);
+          ctx.stroke();
+        }
+        drawBlock(currentBlock);
+      }
+
+      for (const d of fallingDebris) drawBlock(d);
+      for (const p of particles) {
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, p.size, p.size);
+      }
+      for (const f of floats) {
+        ctx.globalAlpha = Math.max(0, f.life);
+        ctx.fillStyle = f.color;
+        ctx.font = '800 17px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(f.text, f.x, f.y);
+      }
+      ctx.globalAlpha = 1;
+      ctx.restore();
+    }
+
+    // ====== 8. UI HELPERS ======
+    function updateHUD() {
+      const tr = t();
+      document.getElementById('scoreEl').textContent = score;
+      document.getElementById('levelEl').textContent = `${tr.lv} ${level} • ${tr.best}: ${saveState.best}`;
+    }
+
+    function updateEnvUI() {
+      const tr = t();
+      document.getElementById('zoneBadge').textContent = getZone().label;
+      const wb = document.getElementById('windBadge');
+      if (windForce !== 0) {
+        wb.style.display = 'inline-flex';
+        wb.textContent = windForce > 0 ? tr.windR(Math.round(windForce)) : tr.windL(Math.round(-windForce));
+      } else {
+        wb.style.display = 'none';
+      }
+      document.getElementById('feverBadge').style.display = feverActive ? 'inline-flex' : 'none';
+    }
+
+    function renderSkinsUI() {
+      const tr = t();
+      document.getElementById('totalPtsLabel').textContent = `${tr.total}: ${saveState.totalPoints}`;
+      const container = document.getElementById('skinsContainer');
+      container.innerHTML = '';
+      SKINS.forEach(sk => {
+        const unlocked = saveState.totalPoints >= sk.unlock;
+        const btn = document.createElement('button');
+        btn.className = `skin-btn ${saveState.skin === sk.id ? 'active' : ''} ${unlocked ? '' : 'locked'}`;
+        btn.innerHTML = `${tr.skins[sk.id]}<small>${unlocked ? (saveState.skin === sk.id ? tr.active : tr.select) : `🔒 ${sk.unlock}`}</small>`;
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          if (!unlocked) return;
+          saveState.skin = sk.id;
+          persistSave(0);
+        };
+        container.appendChild(btn);
+      });
+    }
+
+    function updateMuteUI() {
+      document.getElementById('muteBtn').textContent = audioEnabled ? '🔊' : '🔇';
+    }
+
+    // ====== 9. CONTROLS & GAME LOOP ======
+    document.getElementById('startBtn').addEventListener('click', (e) => { e.stopPropagation(); startGame(); });
+    document.getElementById('reviveBtn').addEventListener('click', (e) => { e.stopPropagation(); reviveTower(); });
+    document.getElementById('muteBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      audioEnabled = !audioEnabled;
+      updateMuteUI();
+    });
+    document.getElementById('langSelect').addEventListener('change', (e) => {
+      e.stopPropagation();
+      setLanguage(e.target.value, true);
+    });
+    document.getElementById('langSelect').addEventListener('pointerdown', (e) => e.stopPropagation());
+
+    canvas.addEventListener('pointerdown', dropCurrent);
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' || e.code === 'ArrowDown') {
+        e.preventDefault();
+        if (state === 'playing') dropCurrent();
+      }
+    });
+
+    let lastTime = performance.now(), sentReady = false;
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      render();
+      if (!sentReady) {
+        sentReady = true;
+        if (hasYT) { ytgame.game.firstFrameReady(); ytgame.game.gameReady(); }
+      }
+      requestAnimationFrame(loop);
+    }
+    initSDK().then(() => requestAnimationFrame(loop));
+  </script>
+</body>
+</html>
